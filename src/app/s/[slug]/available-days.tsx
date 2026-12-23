@@ -1,5 +1,5 @@
 "use client"
-import { useEffect,useState } from "react"
+import { useState } from "react"
 import { ChevronLeft,ChevronRight } from "lucide-react"
 import { addMonths,dayLabel,monthDays,monthLabel,toDate } from "@/lib/calendar-dates"
 
@@ -8,9 +8,6 @@ export function AvailableDays({days,selected,onSelect}:{days:string[],selected:s
  const available=new Set(days)
  const firstMonth=days[0]?.slice(0,7)??month
  const lastMonth=days.at(-1)?.slice(0,7)??month
- useEffect(()=>{
-  if(selected)setMonth(selected.slice(0,7))
- },[selected])
  return <div className="availability-section">
   <h3 className="font-semibold mb-2">Dias disponíveis</h3>
   {days.length?<div className="customer-availability-calendar" aria-label="Calendário de datas disponíveis">
