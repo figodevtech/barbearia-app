@@ -1,28 +1,9 @@
-"use client"
-import { LoaderCircle } from "lucide-react";
-import { useSession } from "next-auth/react";
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+﻿import Link from "next/link"
+import { Scissors, CalendarDays, Users, Wallet, ChevronRight, Gift, Smartphone } from "lucide-react"
+export default function Home(){return <main className="min-h-screen">
+ <header className="mx-auto flex max-w-6xl items-center justify-between p-6"><div className="brand"><Scissors/>BarberApp</div><Link className="button secondary" href="/login">Entrar <ChevronRight size={16}/></Link></header>
+ <section className="mx-auto grid max-w-6xl items-center gap-10 px-6 py-16 md:grid-cols-2 md:py-24"><div><p className="mb-5 text-sm font-semibold text-[#315e45]">Gestão para barbearias</p><h1 className="text-5xl font-bold leading-tight tracking-tight md:text-6xl">Mais tempo para a sua cadeira.</h1><p className="my-6 max-w-md text-lg muted">Organize horários, serviços, clientes, equipe e o financeiro da sua barbearia em um só lugar.</p><Link className="button" href="/login">Acessar meu painel</Link><p className="mt-5 text-sm muted">R$ 99 por barbearia/mês · Cobrança gerenciada pela FIGO.</p></div>
+ <div className="home-preview rounded-3xl p-6 text-white shadow-xl"><div className="flex items-center justify-between"><strong>Agenda de hoje</strong><CalendarDays size={20}/></div><div className="mt-8 grid gap-3">{[["09:00","Corte masculino"],["10:30","Barba"],["13:00","Corte + barba"]].map(([time,service])=><div key={time} className="flex items-center justify-between rounded-xl bg-white/10 p-4"><span className="text-sm text-green-100">{time}</span><strong>{service}</strong></div>)}</div><p className="mt-6 text-sm text-green-100">Exemplo de visualização da agenda</p></div></section>
+ <section className="mx-auto grid max-w-6xl gap-4 px-6 pb-16 md:grid-cols-2 lg:grid-cols-3">{[[CalendarDays,"Agenda","Horários e duração dos serviços em tempo real."],[Users,"Equipe e clientes","Organização dos profissionais e histórico de atendimento."],[Wallet,"Financeiro","Receitas, despesas e pagamento da assinatura."],[Gift,"Fidelidade","Configure pontos e recompensas para seus clientes."],[Smartphone,"Agendamento online","Catálogo com preços e reserva de horários pelo celular."]].map(([Icon,title,description])=>{const I=Icon as typeof CalendarDays;return <div key={String(title)} className="panel"><I className="mb-3 text-[#315e45]"/><h2 className="font-bold">{String(title)}</h2><p className="mt-2 text-sm muted">{String(description)}</p></div>})}</section>
+ <footer className="border-t p-6 text-center text-sm muted">BarberApp · FIGO Softwares</footer></main>}
 
-export default function Home() {
-  const { data: session, status } = useSession();
-  const router = useRouter();
-
-  useEffect(() => {
-    if (status !== "loading") {
-      if (!session?.user) {
-        router.push("/login");
-      }else{
-        router.push("/app/dashboard");
-      }
-    }
-  }, [session, status, router]); // Dependências para evitar loops infinitos
-
-  // Exibe a tela de carregamento enquanto aguarda a autenticação
-  return (
-    <div className="flex flex-col w-screen h-screen items-center justify-center gap-4">
-      <span className="text-sm">Carregando...</span>
-      <LoaderCircle className="animate-spin"/>
-    </div>
-  );
-}
