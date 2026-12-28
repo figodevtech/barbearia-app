@@ -9,6 +9,13 @@ type Availability={services:string[],professional:string,days:string[],day:strin
 type SlotResponse={days?:string[],day:string,slots:string[]}
 type CachedSlots={slots:string[],checkedAt:number}
 const cacheLifetime=30_000
+function rememberSlots(cache:Map<string,CachedSlots>,day:string,slots:string[]){
+ cache.set(day,{slots,checkedAt:Date.now()})
+}
+function freshSlots(cache:Map<string,CachedSlots>,day:string){
+ const entry=cache.get(day),now=Date.now()
+ return entry&&now-entry.checkedAt<cacheLifetime?entry.slots.filter(value=>new Date(value).getTime()>now):undefined
+}
 const hour=(value:string)=>new Date(value).toLocaleTimeString("pt-BR",{timeZone:"America/Fortaleza",hour:"2-digit",minute:"2-digit"})
 const dayLabel=(day:string)=>new Date(day+"T12:00:00-03:00").toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long",timeZone:"America/Fortaleza"})
 function selectionQuery(services:string[],professional:string,day?:string){
@@ -29,7 +36,8 @@ export function BookingSelection({slug,path,services,staff,initialServices,initi
  const request=useRef(0)
  const searchTimer=useRef<ReturnType<typeof setTimeout>|null>(null)
  const pending=useRef(new Map<string,Promise<SlotResponse>>())
- const cached=useRef(new Map<string,CachedSlots>(initialDay?[[initialDay,{slots:initialSlots,checkedAt:Date.now()}]]:[]))
+ const cached=useRef(new Map<string,CachedSlots>())
+ useEffect(()=>{if(initialDay)rememberSlots(cached.current,initialDay,initialSlots)},[initialDay,initialSlots])
  useEffect(()=>()=>{request.current++;if(searchTimer.current)clearTimeout(searchTimer.current)},[])
  const chosen=services.filter(service=>selected.includes(service.id))
  const duration=chosen.reduce((sum,service)=>sum+service.duration_minutes,0)
@@ -58,7 +66,7 @@ export function BookingSelection({slug,path,services,staff,initialServices,initi
    const data=await fetchAvailability(selectionQuery(serviceIds,person))
    if(request.current!==sequence)return
    cached.current.clear()
-   if(data.day)cached.current.set(data.day,{slots:data.slots,checkedAt:Date.now()})
+   if(data.day)rememberSlots(cached.current,data.day,data.slots)
    setResult({services:[...serviceIds],professional:person,days:data.days??[],day:data.day,slots:data.slots})
    syncAddress(serviceIds,person,data.day)
   }catch{if(request.current===sequence)setError({scope:"search",message:"Não foi possível consultar a disponibilidade. Tente novamente."})}
@@ -74,9 +82,8 @@ export function BookingSelection({slug,path,services,staff,initialServices,initi
   if(!result||changed||!result.days.includes(day)||loading==="search")return
   if(result.day===day&&loading==="slots"&&!force)return
   stopRequest()
-  const existing=cached.current.get(day)
-  const fresh=!force&&existing&&Date.now()-existing.checkedAt<cacheLifetime
-  setResult({...result,day,slots:fresh?existing.slots.filter(value=>new Date(value).getTime()>Date.now()):[]})
+  const fresh=force?undefined:freshSlots(cached.current,day)
+  setResult({...result,day,slots:fresh??[]})
   syncAddress(result.services,result.professional,day)
   if(fresh)return
   const sequence=request.current
@@ -84,7 +91,7 @@ export function BookingSelection({slug,path,services,staff,initialServices,initi
   try{
    const data=await fetchAvailability(selectionQuery(result.services,result.professional,day))
    if(request.current!==sequence)return
-   cached.current.set(day,{slots:data.slots,checkedAt:Date.now()})
+   rememberSlots(cached.current,day,data.slots)
    setResult(previous=>previous?.day===day?{...previous,slots:data.slots}:previous)
   }catch{if(request.current===sequence)setError({scope:"slots",message:"Não foi possível consultar os horários desta data."})}
   finally{if(request.current===sequence)setLoading(null)}
@@ -103,7 +110,7 @@ export function BookingSelection({slug,path,services,staff,initialServices,initi
   {staff.length>0&&(!selected.length||!professional)&&<p className="muted text-sm">Selecione pelo menos um serviço e um profissional para visualizar os horários.</p>}
   {error?.scope==="search"&&<div className="grid gap-2"><p role="alert" className="notice">{error.message}</p><button className="secondary button-compact w-fit" type="button" onClick={()=>void search(selected,professional)}>Tentar novamente</button></div>}
   {result&&!changed&&<div className="public-availability-layout" aria-busy={loading==="search"}>
-   <AvailableDays days={result.days} selected={result.day} onSelect={day=>void selectDate(day)}/>
+   <AvailableDays key={result.services.join(",")+"|"+result.professional} days={result.days} selected={result.day} onSelect={day=>void selectDate(day)}/>
    {result.day&&<form action={action} className="availability-slots grid gap-3" aria-busy={loading==="slots"}>
     {result.services.map(id=><input key={id} type="hidden" name="services" value={id}/>)}<input type="hidden" name="staff" value={result.professional}/>
     <div><p className="font-semibold">Horários livres</p><p className="muted text-sm">{dayLabel(result.day)} · {duration} min de atendimento</p></div>
