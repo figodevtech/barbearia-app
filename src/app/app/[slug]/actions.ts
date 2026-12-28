@@ -4,19 +4,23 @@ import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { workspace } from "@/lib/session"
 import { db } from "@/lib/db"
+import { iso, toDate } from "@/lib/calendar-dates"
 const money=z.coerce.number().finite().nonnegative().max(100000)
 const uuid=z.string().uuid()
 export async function mutate(slug:string,form:FormData){
- const {client,shop,plan}=await workspace(slug)
+ const {client,shop,plan,role}=await workspace(slug)
  const tab=String(form.get("tab")??"agenda")
  const path="/app/"+shop.slug
  if(!plan?.access.allowed)redirect(path+"?tab=plano")
+ if(role==="barber"&&!["attendance","status","addBlock","removeBlock"].includes(tab))redirect(path+"?tab=agenda&result=error")
  const value=Object.fromEntries(form)
  const sid=shop.id
  let month=typeof value.month==="string"&&/^20\d{2}-(0[1-9]|1[0-2])$/.test(value.month)?value.month:""
  let appointmentDay=""
  let error=false
  let duplicate=false
+ let conflict=false
+ let repeat=""
  try{
  const recordId=typeof value.id==="string" && value.id ? uuid.parse(value.id) : null
  switch(tab){
@@ -51,8 +55,32 @@ export async function mutate(slug:string,form:FormData){
  const result=await client.rpc("barber_record_completed",{p_shop:sid,p_staff:data.staff,p_services:services,p_start:start,p_payment:data.payment,
  p_customer:newCustomer?null:uuid.parse(value.customer),p_name:newCustomer?z.string().trim().min(2).max(100).parse(value.customerName):null,p_phone:newCustomer?z.string().max(30).parse(value.customerPhone):null,p_email:newCustomer?z.union([z.string().email(),z.literal("")]).parse(value.customerEmail):null})
  duplicate=newCustomer&&result.error?.code==="23505";error=!!result.error;break}
+ case "reschedule":{
+ const dateTime=z.string().datetime({offset:true})
+ const data=z.object({id:uuid,staff:uuid,start:dateTime,expectedStart:dateTime,expectedStaff:uuid}).parse(value)
+ const result=await client.rpc("barber_reschedule",{p_shop:sid,p_appointment:data.id,p_staff:data.staff,p_start:data.start,p_expected_start:data.expectedStart,p_expected_staff:data.expectedStaff})
+ conflict=result.error?.code==="23P01";error=!!result.error
+ if(!error)appointmentDay=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Fortaleza"}).format(new Date(data.start))
+ break}
+ case "addBlock":{
+ const time=z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+ const data=z.object({staff:uuid,blockDay:z.string().date(),reason:z.string().trim().max(120)}).parse(value)
+ const allDay=value.allDay==="on"
+ const start=allDay?"00:00":time.parse(value.from)
+ const end=allDay?"00:00":time.parse(value.to)
+ const endDay=allDay?iso(new Date(toDate(data.blockDay).getTime()+86_400_000)):data.blockDay
+ const result=await client.rpc("barber_add_schedule_block",{p_shop:sid,p_staff:data.staff,p_start:`${data.blockDay}T${start}:00-03:00`,p_end:`${endDay}T${end}:00-03:00`,p_reason:data.reason})
+ conflict=result.error?.code==="23P01";error=!!result.error
+ if(!error)appointmentDay=data.blockDay
+ break}
+ case "removeBlock":{
+ const result=await client.rpc("barber_remove_schedule_block",{p_shop:sid,p_block:uuid.parse(value.id)})
+ error=!!result.error;break}
  case "member":{
- const v=z.object({email:z.string().email(),role:z.enum(["manager","barber","reception"])}).parse(value);const result=await client.rpc("barber_grant_member",{p_shop:sid,p_email:v.email,p_role:v.role});error=!!result.error;break}
+ const v=z.object({email:z.string().email(),role:z.enum(["manager","barber","reception"])}).parse(value)
+ const staff=v.role==="barber"?uuid.parse(value.staff):null
+ const result=await client.rpc("barber_save_team_access",{p_shop:sid,p_email:v.email,p_role:v.role,p_staff:staff})
+ error=!!result.error;break}
  case "revoke":{const v=uuid.parse(value.userId);const result=await client.rpc("barber_revoke_member",{p_shop:sid,p_user:v});error=!!result.error;break}
  case "linkStaff":{
  const result=await client.rpc("barber_link_staff_member",{p_shop:sid,p_user:uuid.parse(value.userId),p_staff:value.staff?uuid.parse(value.staff):null})
@@ -61,9 +89,11 @@ export async function mutate(slug:string,form:FormData){
  const data=z.object({id:uuid,status:z.enum(["completed","cancelled","no_show"]),payment:z.enum(["PIX","CASH","CREDIT","DEBIT","OTHER","PACKAGE",""])}).parse(value)
  if(data.status==="completed"&&!data.payment)throw Error("payment")
  const result=await client.rpc("barber_set_appointment_status",{p_shop:sid,p_appointment:data.id,p_status:data.status,p_payment:data.status==="completed"?data.payment:null})
+ if(!result.error&&data.status==="completed"&&value.nextAppointment==="on")repeat=data.id
  error=!!result.error;break}
  case "financeiro":{
  const data=z.object({description:z.string().min(2).max(120),amount:money.gt(0),date:z.string().date()}).parse(value)
+  month=data.date.slice(0,7)
  const result=await client.from("barber_expenses").insert({shop_id:sid,description:data.description,amount_cents:Math.round(data.amount*100),expense_date:data.date})
  error=!!result.error;break}
  case "fidelidade":{
@@ -127,11 +157,27 @@ export async function mutate(slug:string,form:FormData){
  }catch{error=true}
  revalidatePath(path)
  const calendarContext=new URLSearchParams()
+ if(appointmentDay)month=appointmentDay.slice(0,7)
  if(month)calendarContext.set("month",month)
  if(appointmentDay)calendarContext.set("day",appointmentDay)
  else if(typeof value.day==="string"&&/^20\d{2}-\d{2}-\d{2}$/.test(value.day))calendarContext.set("day",value.day)
  if(typeof value.view==="string"&&["month","week","day","list"].includes(value.view))calendarContext.set("view",value.view)
- redirect(path+"?tab="+(["status","attendance"].includes(tab)?"agenda":["member","revoke","staffHours","linkStaff"].includes(tab)?"equipe":tab==="redeem"?"fidelidade":["sellPackage","confirmSubscription","cancelPackageSubscription"].includes(tab)?"pacotes":tab==="payrollPayment"?"financeiro":["horarios","specialDay","removeSpecialDay"].includes(tab)?"configuracoes":tab)+"&result="+(duplicate?"duplicate":error?"error":"ok")+(calendarContext.size?"&"+calendarContext.toString():""))
+ if(tab==="clientes"){
+  if(typeof value.busca==="string"&&value.busca.trim())calendarContext.set("busca",value.busca.trim().slice(0,100))
+  if(typeof value.pagina==="string"&&/^\d{1,6}$/.test(value.pagina)&&Number(value.pagina)>1)calendarContext.set("pagina",value.pagina)
+ }
+ if(repeat)calendarContext.set("repeat",repeat)
+ if(tab==="financeiro"||tab==="payrollPayment")calendarContext.set("secao",tab==="payrollPayment"?"folha":"extrato")
+ redirect(path+"?tab="+(["status","attendance","reschedule","addBlock","removeBlock"].includes(tab)?"agenda":["member","revoke","staffHours","linkStaff"].includes(tab)?"equipe":tab==="redeem"?"fidelidade":["sellPackage","confirmSubscription","cancelPackageSubscription"].includes(tab)?"pacotes":tab==="payrollPayment"?"financeiro":["horarios","specialDay","removeSpecialDay"].includes(tab)?"configuracoes":tab)+"&result="+(duplicate?"duplicate":conflict?(tab==="addBlock"?"blockConflict":"conflict"):error?"error":"ok")+(calendarContext.size?"&"+calendarContext.toString():""))
+}
+export async function rescheduleSlots(slug:string,appointment:string,staff:string,day:string){
+ const {client,shop,role,plan}=await workspace(slug)
+ if(!plan?.access.allowed||!["owner","manager","reception"].includes(role))return []
+ const valid=z.object({appointment:uuid,staff:uuid,day:z.string().date()}).safeParse({appointment,staff,day})
+ if(!valid.success)return []
+ const {data,error}=await client.rpc("barber_reschedule_slots",{p_shop:shop.id,p_appointment:appointment,p_staff:staff,p_day:day})
+ if(error)throw Error("Não foi possível consultar os horários.")
+ return (data??[]) as string[]
 }
 export async function availableSlots(slug:string,services:string[],staff:string,day:string){
  const {client,shop,role,plan}=await workspace(slug)

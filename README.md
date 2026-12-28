@@ -8,7 +8,7 @@ Requisitos: Node.js 20.9 ou superior e npm.
 
 1. Crie um projeto Supabase dedicado ao BarberApp.
 2. Configure `.env.local` conforme `.env.example`. Para execução local, use `NEXT_PUBLIC_APP_URL=http://localhost:3011`. O segredo de integração `BARBER_BRIDGE_SECRET` deve ser o mesmo na Central e no BarberApp.
-3. Execute as migrations de `supabase/migrations` na ordem dos nomes no Supabase. Configure o provedor de e-mail, confirmação de conta e a URL de callback `http://localhost:3011/auth/callback` em Authentication > URL Configuration.
+3. Execute as migrations de `supabase/migrations` na ordem dos nomes no Supabase. Para ferramentas administrativas de banco, copie `.env.migrations.example` para `.env.migrations` e configure a conexão PostgreSQL. Configure o provedor de e-mail, confirmação de conta e a URL de callback `http://localhost:3011/auth/callback` em Authentication > URL Configuration.
 4. Na Central, aplique `supabase/migrations/20261222150000_barber_platform.sql` e configure `BARBER_APP_URL=http://127.0.0.1:3011` e `BARBER_BRIDGE_SECRET`. O `PLATFORM_API_URL` do BarberApp aponta para a Central local (ou publicada).
 5. Execute `npm ci` e `npm run dev -- --port 3011`.
 
@@ -22,9 +22,13 @@ A página pública de serviços fica em `/s/<identificador>` e o painel em `/app
 
 `npm test` executa as migrations em PostgreSQL local em memória e verifica vínculos de duas empresas, convites, isolamento de dados, sobreposição de horários e bloqueio financeiro.
 
+### E-mail de confirmação
+
+No Supabase do BarberApp, abra **Authentication → Email Templates → Confirm signup** e configure o assunto `BarberApp | Confirme seu e-mail`. Use [confirmation.html](supabase/templates/confirmation.html) como corpo. O mesmo modelo adapta o texto para clientes, equipe e proprietários. Mantenha `{{ .ConfirmationURL }}` no botão e autorize o callback de produção em **Authentication → URL Configuration**. O e-mail inicial para donos de barbearia cadastrados pelo site da FIGO usa o Resend do figosite e tem seu próprio modelo.
+
 `npm run lint`, `npm run build`.
 
 
 ## Publicação
 
-Defina os domínios da Central e do BarberApp nas variáveis correspondentes dos dois projetos. Configure as chaves do projeto Supabase dedicado e URLs de callback de autenticação. Use o mesmo segredo de integração nos ambientes correspondentes. Configure Asaas e webhook na Central e valide primeiro uma assinatura de teste, cobrança, confirmação, bloqueio e reativação. O site FIGO possui uma página de apresentação do produto. A ativação inicial é administrada pela Central.
+Defina os domínios da Central e do BarberApp nas variáveis correspondentes dos dois projetos. Configure as seis variáveis de aplicação de `.env.example` e as URLs de callback de autenticação. A conexão PostgreSQL de migrations não precisa estar no deploy. Use o mesmo segredo de integração nos ambientes correspondentes. Configure Asaas e webhook na Central e valide primeiro uma assinatura de teste, cobrança, confirmação, bloqueio e reativação. O site FIGO possui uma página de apresentação do produto. A ativação inicial é administrada pela Central.

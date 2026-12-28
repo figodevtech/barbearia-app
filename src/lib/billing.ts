@@ -1,8 +1,8 @@
 ﻿import "server-only"
 import { serviceDB } from "./db"
 import { z } from "zod"
-const schema=z.object({access:z.object({allowed:z.boolean(),message:z.string().nullable()}),
- subscription:z.object({status:z.string(),monthlyAmountCents:z.number(),billingDay:z.number()}),
+const schema=z.object({access:z.object({allowed:z.boolean(),showBanner:z.boolean().optional(),message:z.string().nullable()}),
+ subscription:z.object({status:z.string(),monthlyAmountCents:z.number(),billingDay:z.number(),freeUntil:z.string().nullable().optional(),regularMonthlyAmountCents:z.number().optional()}),
  charges:z.array(z.object({id:z.string(),status:z.string(),amount_cents:z.number(),due_date:z.string(),checkout_url:z.string().nullable(),pix_copy_paste:z.string().nullable()}))})
 type Billing=z.infer<typeof schema>
 const cache=new Map<string,{data:Billing,expires:number}>()

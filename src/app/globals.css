@@ -5,12 +5,36 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);font-family:Arial,Helvetica,sans-serif}
 a{color:inherit;text-decoration:none}
-button,input,select{font:inherit}
-input,select{padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:white;min-width:0;color:var(--ink)}
+/* Shared control sizes. Dense toolbars use the compact tokens. */
+:root{
+ --control-height:40px;--control-font:14px;--control-radius:9px;
+ --compact-height:34px;--compact-font:13px;--focus-ring:#a78346
+}
+button,input,select,textarea{font:inherit}
+input:where(:not([type=hidden],[type=checkbox],[type=radio])),select,textarea{
+ min-width:0;min-height:var(--control-height);padding:7px 11px;
+ border:1px solid var(--line);border-radius:var(--control-radius);
+ background:white;color:var(--ink);font-size:var(--control-font);font-weight:400;
+ transition:border-color .18s,background-color .18s
+}
+textarea{min-height:88px;resize:vertical}
+:where(input,select,textarea)::placeholder{color:#677269;opacity:1}
+:where(input:not([type=checkbox],[type=radio]),select,textarea):not(:disabled):is(:hover,:focus-visible){border-color:var(--accent)}
+:where(input,select,textarea):disabled{opacity:.55;cursor:not-allowed}
+:where(input,textarea)[readonly]{background:#f5f7f3}
 label{display:grid;gap:6px;font-size:13px;font-weight:600}
-button,.button{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:8px;background:var(--accent);color:white;padding:11px 16px;font-weight:600;cursor:pointer}
-button:disabled{opacity:.5;cursor:not-allowed}
-.secondary{background:white;color:var(--ink);border:1px solid var(--line)}
+button,.button{
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;
+ min-height:var(--control-height);padding:7px 12px;border:1px solid transparent;
+ border-radius:var(--control-radius);background:var(--accent);color:white;
+ font-size:var(--control-font);line-height:1.25;font-weight:600;cursor:pointer;
+ transition:background-color .18s,transform .18s,box-shadow .18s
+}
+button:disabled,.button[aria-disabled=true]{opacity:.55;cursor:not-allowed}
+button:not(:disabled):hover,.button:not([aria-disabled=true]):hover{filter:brightness(.96)}
+button:not(:disabled):active,.button:not([aria-disabled=true]):active{transform:scale(.98)}
+:where(a,button,input,select,textarea,summary):focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+.secondary{background:white;color:var(--ink);border-color:var(--line)}
 .panel{background:white;border:1px solid var(--line);border-radius:14px;padding:20px}
 .muted{color:var(--muted)}
 table{border-collapse:collapse;width:100%;font-size:14px}
@@ -29,11 +53,14 @@ th{font-size:12px;color:var(--muted)}
 /* BarberApp */
 :root{--paper:#f5f4ef;--ink:#202722;--muted:#707871;--accent:#315e45;--line:#e0e3d9}
 body{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-button,.button{transition:background .18s,transform .18s;min-height:42px;border-radius:10px}
-button:hover,.button:hover{filter:brightness(.96)}
-a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #a78346;outline-offset:3px}
-input,select{min-height:42px}
 input[type=checkbox],input[type=radio]{min-height:0;accent-color:var(--accent)}
+input[type=checkbox]{appearance:none;flex:none;display:inline-grid;place-content:center;width:18px;height:18px;min-width:18px;min-height:18px;margin:0;padding:0;border:1px solid #838f85;border-radius:5px;background:#fff;color:#fff;cursor:pointer;vertical-align:middle}
+input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
+input[type=checkbox]:checked::after{content:"";width:9px;height:5px;border:solid currentColor;border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
+input[type=checkbox]:indeterminate{background:var(--accent);border-color:var(--accent)}
+input[type=checkbox]:indeterminate::after{content:"";width:9px;border-top:2px solid currentColor}
+input[type=checkbox]:disabled{opacity:.5;cursor:not-allowed}
+@media(forced-colors:active){input[type=checkbox]{appearance:auto}input[type=checkbox]::after{display:none}}
 .panel{border-radius:17px;box-shadow:0 3px 12px #243b2d06;padding:24px}
 .shell{grid-template-columns:248px minmax(0,1fr)}
 .sidebar{background:#1a2c23;color:#fff;position:sticky;top:0;height:100vh;border:none}
@@ -79,7 +106,7 @@ input[type=checkbox],input[type=radio]{min-height:0;accent-color:var(--accent)}
 .auth-picture h2{font-size:clamp(2rem,4vw,4rem);line-height:1.05;letter-spacing:-.055em;font-weight:800;max-width:560px;margin:20px 0}
 .auth-form{display:flex;flex-direction:column;justify-content:center;gap:35px;width:min(100%,480px);margin:auto;padding:40px}
 .toggle-row{display:flex;align-items:center;gap:12px}
-@media(max-width:750px){.shell{display:block}.sidebar{position:static;height:auto}.content{padding:16px}.public-shop{padding:0 16px}.public-header .brand{font-size:16px}.public-header .brand svg{width:32px;height:32px}.public-header .button{font-size:13px;padding:8px 10px}.shop-hero{padding:30px;min-height:330px}.dashboard-hero{padding:24px}.auth-screen{grid-template-columns:1fr}.auth-picture{min-height:230px;padding:25px}.auth-form{padding:28px}.panel{padding:18px}}
+@media(max-width:750px){.shell{display:block}.sidebar{position:static;height:auto}.content{padding:16px}.public-shop{padding:0 16px}.public-header .brand{font-size:16px}.public-header .brand svg{width:32px;height:32px}.shop-hero{padding:30px;min-height:330px}.dashboard-hero{padding:24px}.auth-screen{grid-template-columns:1fr}.auth-picture{min-height:230px;padding:25px}.auth-form{padding:28px}.panel{padding:18px}}
 .home-preview{background:linear-gradient(0deg,#172b22ef,#172b2277),url("/barbershop.webp") center/cover;min-height:390px;display:flex;flex-direction:column;justify-content:end}.home-preview .bg-white\/10{backdrop-filter:blur(12px)}
 /* Responsive workspace and calendar */
 .mobile-topbar,.mobile-close,.sidebar-overlay{display:none}
@@ -87,11 +114,7 @@ input[type=checkbox],input[type=radio]{min-height:0;accent-color:var(--accent)}
 .sidebar{z-index:30;overflow-y:auto}
 .sidebar .brand{font-size:19px;letter-spacing:-.025em;overflow-wrap:anywhere}
 .shop-logo{object-fit:contain;background:white;border-radius:12px;flex-shrink:0}
-button,.button{transition:background .18s,transform .18s,box-shadow .18s}
-button:active,.button:active{transform:scale(.98)}
 select{appearance:none;padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23677269' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;cursor:pointer;transition:border-color .2s,box-shadow .2s}
-select:hover{border-color:var(--accent)}
-select:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 15%,transparent)}
 input[type=color]{padding:5px;width:72px;height:46px;cursor:pointer}
 .content>header,.content>div,.content>form,.calendar-panel,.shop-section{animation:appear .28s ease both}
 @keyframes appear{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
@@ -99,7 +122,7 @@ input[type=color]{padding:5px;width:72px;height:46px;cursor:pointer}
 .calendar-toolbar,.calendar-navigation,.calendar-controls,.calendar-filter{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
 .calendar-toolbar{justify-content:space-between;margin-bottom:18px}
 .calendar-navigation h2{font-size:19px;font-weight:730;text-transform:capitalize;margin:0 5px}
-.icon-button{padding:10px;min-width:42px}
+.icon-button{padding:0;min-width:var(--control-height);width:var(--control-height);flex-shrink:0}
 .calendar-modes{display:flex;padding:4px;background:#f0f2ed;border-radius:12px;gap:3px}
 .calendar-modes a{font-size:13px;font-weight:650;padding:9px 12px;border-radius:9px;white-space:nowrap;transition:background .2s}
 .calendar-modes a[data-active=true]{background:white;color:var(--accent);box-shadow:0 2px 6px #223a251a}
@@ -121,6 +144,89 @@ input[type=color]{padding:5px;width:72px;height:46px;cursor:pointer}
 .calendar-event small{font-size:10px;opacity:.78}
 .calendar-event.completed{background:#e7eff7;color:#2d5c83;border-color:#6391b6}
 .calendar-event.cancelled,.calendar-event.no_show{background:#f5eae4;color:#8c5340;border-color:#b7806c}
+.agenda-timeline{display:grid;min-width:max-content;border-top:1px solid var(--line)}
+.agenda-timeline-date{border-radius:0;background:#f5f7f1;color:var(--accent);border-left:1px solid var(--line);padding:8px;white-space:nowrap}
+.agenda-timeline-date[aria-current=date]{background:#e2ede0}
+.agenda-timeline-person{padding:8px;background:#f5f7f1;border-left:1px solid var(--line);font-weight:650;font-size:13px;text-align:center;overflow-wrap:anywhere}
+.agenda-timeline-hours{font-size:11px;color:var(--muted);text-align:right}
+.agenda-timeline-hours>div{padding:2px 6px 0 0;border-top:1px solid var(--line)}
+.agenda-timeline-column{position:relative;border-left:1px solid var(--line);background-image:linear-gradient(to bottom,var(--line) 1px,transparent 1px)}
+.agenda-hour-button{display:inline-block;padding:0;background:transparent;color:inherit;font:inherit;min-height:0;text-decoration:underline;text-underline-offset:2px}
+.agenda-create-slots{display:grid}
+.agenda-create-slots>button{display:block;width:100%;min-height:0;border-radius:0;background:transparent;color:var(--accent);text-align:left;padding:0 8px;font:inherit;font-size:11px;line-height:1}
+.agenda-create-slots>button span{visibility:hidden}
+.agenda-create-slots>button:hover,.agenda-create-slots>button:focus-visible{background:#e6f0e7;outline:1px solid var(--accent);outline-offset:-1px}
+.agenda-create-slots>button:hover span,.agenda-create-slots>button:focus-visible span{visibility:visible}
+.calendar-event.agenda-timeline-event{position:absolute;align-content:start;margin:0;padding:2px 5px;overflow:hidden;gap:0;line-height:1.15}
+.agenda-timeline-event span,.agenda-timeline-event strong,.agenda-timeline-event small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;min-width:0}
+.agenda-timeline-event:focus-visible{z-index:1;outline:2px solid var(--accent);outline-offset:-2px}
+.agenda-timeline-event[draggable=true]{cursor:grab}
+.calendar-event.blocked{background:#f1efeb;color:#574d3e;border-color:#a1896c}
+.reservation-calendar summary{display:flex;align-items:center;gap:6px;cursor:pointer;padding:8px 10px;border:1px solid var(--line);border-radius:8px;color:var(--accent);font-weight:650}
+.reservation-calendar summary::-webkit-details-marker{display:none}
+.customer-directory.panel{padding:0;overflow:hidden}
+.customer-directory-toolbar,.customer-directory-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;flex-wrap:wrap}
+.customer-directory-search{display:flex;align-items:center;gap:8px;flex:1 1 390px;flex-wrap:wrap}
+.customer-directory-search label{position:relative;flex:1 1 215px;min-width:0}
+.customer-directory-search label svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.customer-directory-search input{padding-left:36px}
+.customer-directory-table{overflow-x:auto;border-block:1px solid var(--line)}
+.customer-directory-table table{min-width:570px}
+.customer-directory-table th,.customer-directory-table td{padding:11px 16px}
+.customer-directory-table th{background:#f5f7f4;color:var(--muted);font-size:12px;font-weight:650}
+.customer-directory-table tbody tr:hover{background:#fafbf9}
+.customer-directory-name{display:flex;gap:9px;align-items:center;font-weight:650}
+.customer-directory-initial{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;background:#e9f0e8;color:var(--accent);font-size:11px}
+.customer-directory-empty{display:grid;justify-items:center;gap:8px;padding:32px 16px;color:var(--muted);text-align:center}
+.team-sections,.team-row-actions,.team-filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.team-sections button{background:#fff;color:var(--accent);border:1px solid var(--line)}
+.team-sections button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.team-filters{padding:0 20px 16px}
+.team-filters label{position:relative;flex:1 1 220px}
+.team-filters label svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.team-filters input{padding-left:36px}
+.team-filters select{width:auto}
+.team-row-actions{justify-content:flex-end}
+.team-status{display:inline-block;border-radius:999px;padding:4px 8px;background:#f0f1ee;color:var(--muted);font-size:12px;font-weight:650}
+.team-status[data-active=true]{background:#e3eee4;color:#28583c}
+.agenda-dialog .staff-hours-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+.agenda-dialog .staff-day-label{grid-column:1/-1}
+.finance-toolbar,.finance-period{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px}
+.panel.finance-workspace-header{padding:0;min-width:0}
+.finance-toolbar{justify-content:space-between;padding:16px 20px}
+.finance-period{gap:8px}
+.finance-period label>span{display:flex;align-items:center;gap:6px}
+.finance-period label svg{color:var(--muted)}
+.finance-tabs{display:flex;gap:18px;padding:0 20px;border-top:1px solid var(--line);overflow:auto}
+.finance-tabs button{flex:none;padding:7px 1px;border-radius:0;border-bottom:2px solid transparent;background:transparent;font-size:14px;font-weight:650;color:var(--muted);white-space:nowrap}
+.finance-tabs button[aria-pressed=true]{color:var(--accent);border-bottom-color:var(--accent)}
+.finance-extract-toolbar{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:14px 20px;flex-wrap:wrap}
+.finance-extract-toolbar .finance-period label{min-width:160px}
+.finance-clear-filter{display:inline-flex;align-items:center;min-height:var(--control-height);padding:0 8px;color:var(--accent);font-weight:650;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:520px){.finance-toolbar,.finance-extract-toolbar{padding:12px}.finance-tabs{padding:0 12px;gap:14px}.finance-toolbar>.finance-period{width:100%}.finance-toolbar>.finance-period label{flex:1}.finance-toolbar>button{width:100%}.finance-extract-toolbar .finance-period{width:100%}.finance-extract-toolbar .finance-period label{flex:1 1 160px}}
+.finance-chart{display:flex;align-items:stretch;gap:4px;min-width:620px}
+.finance-chart-day{flex:1 0 0;min-width:14px;display:grid;gap:5px;text-align:center;color:var(--muted)}
+.finance-bars{height:130px;display:flex;align-items:flex-end;justify-content:center;gap:2px;border-bottom:1px solid var(--line);background:repeating-linear-gradient(to top,transparent 0 31px,#edf0eb 31px 32px)}
+.finance-bars span{width:min(38%,12px);border-radius:3px 3px 0 0;background:#3c7754}
+.finance-bars span+span{background:#b26b51}
+.finance-chart-legend{display:flex;gap:14px;font-size:13px;color:var(--muted)}
+.finance-chart-legend span::before{content:"";display:inline-block;width:9px;height:9px;margin-right:6px;border-radius:3px;background:#3c7754}
+.finance-chart-legend span+span::before{background:#b26b51}
+.finance-in{color:#286443}.finance-out{color:#9b4f3d}
+.finance-workspace,.calendar-toolbar,.agenda-dialog,.customer-header-actions,.customer-calendar-header,.date-picker-header,.multiselect-footer{--control-height:var(--compact-height);--control-font:var(--compact-font)}
+.finance-clear-filter{font-size:var(--control-font)}
+.finance-cash-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.finance-cash-card.panel{padding:12px 16px}
+.finance-cash-card p{display:flex;align-items:center;gap:6px}
+.finance-cash-card strong{display:block;margin-top:4px;font-size:clamp(1rem,2.4vw,1.5rem);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.finance-daily summary{cursor:pointer;font-weight:650;font-size:14px}
+.finance-daily[open] summary{margin-bottom:12px}
+@media(max-width:520px){
+ .finance-workspace .finance-toolbar>button{width:auto}
+ .finance-cash-totals{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .finance-cash-card.panel{padding:10px 12px}
+ .finance-cash-card:last-child{grid-column:1/-1}
+}
 .calendar-list-row{display:grid;grid-template-columns:auto 110px 1fr;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:8px}
 .empty-state{display:flex;align-items:center;justify-content:center;gap:10px;padding:35px;color:var(--muted);text-align:center}
 .dialog-backdrop{position:fixed;z-index:80;inset:0;background:#17251bb0;display:grid;place-items:center;padding:16px;animation:fade-in .15s}
@@ -137,6 +243,7 @@ input[type=color]{padding:5px;width:72px;height:46px;cursor:pointer}
  select{background-image:none;padding-right:12px;gap:12px}
  select::picker-icon{color:var(--muted);transition:rotate .2s}
  select:open::picker-icon{rotate:180deg}
+ select:open{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 14%,transparent)}
  ::picker(select){border:1px solid var(--line);border-radius:12px;padding:5px;background:white;box-shadow:0 12px 28px #1b302522;margin-block:4px;max-height:300px}
  select option{padding:10px 12px;border-radius:8px;color:var(--ink);cursor:pointer}
  select option:hover,select option:focus-visible{background:#e8eee7}
@@ -163,7 +270,7 @@ dialog.agenda-dialog::backdrop{background:#15241b29;animation:fade-in .18s}
 @keyframes agenda-dialog-in{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
 .calendar-panel{background:#fff}
 .service-multiselect{position:relative;display:grid;gap:8px;min-width:0}
-.multiselect-trigger{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;background:#fff;color:var(--ink);border:1px solid var(--line);padding:11px 13px;border-radius:10px;min-height:46px;font-size:14px;font-weight:600}
+.multiselect-trigger{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;background:#fff;color:var(--ink);border:1px solid var(--line);font-weight:400}
 .multiselect-trigger svg{color:var(--muted);flex-shrink:0;transition:transform .18s}
 .multiselect-trigger[aria-expanded=true]{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 12%,transparent)}
 .multiselect-trigger[aria-expanded=true] svg{transform:rotate(180deg)}
@@ -172,7 +279,7 @@ button.service-chip{display:inline-flex;align-items:center;gap:6px;min-height:28
 .multiselect-menu{background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 24px #172d1c12;padding:6px;animation:fade-in .16s ease}
 .multiselect-search{display:flex;align-items:center;gap:8px;padding:5px 8px;border-bottom:1px solid var(--line);color:var(--muted)}
 .multiselect-search input{width:100%;border:0;background:transparent;padding:8px 3px;min-height:36px}
-.multiselect-search input:focus-visible{outline:none}
+.multiselect-search:focus-within{border-color:var(--accent)}
 .multiselect-options{display:grid;gap:2px;max-height:215px;overflow-y:auto;padding:5px 0}
 .multiselect-option{display:grid;grid-template-columns:18px minmax(0,1fr) auto;align-items:center;gap:10px;position:relative;padding:10px;border-radius:8px;cursor:pointer;min-height:44px}
 .multiselect-option:hover,.multiselect-option[data-selected=true]{background:color-mix(in srgb,var(--accent) 8%,white)}
@@ -184,30 +291,24 @@ button.service-chip{display:inline-flex;align-items:center;gap:6px;min-height:28
 .multiselect-option-name small{color:var(--muted);font-size:11px;font-weight:500}
 .multiselect-price{font-size:12px;white-space:nowrap}
 .multiselect-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 4px 2px;border-top:1px solid var(--line)}
-.multiselect-footer button{min-height:34px;padding:7px 10px;font-size:12px}
 @media(max-width:750px){dialog.agenda-dialog{width:calc(100vw - 20px);max-height:calc(100dvh - 24px);border-radius:16px}.agenda-dialog .dialog-title{padding:13px 16px}.agenda-dialog .dialog-title h2{font-size:17px}.agenda-dialog-content{padding:16px}.multiselect-options{max-height:180px}}
 @media(prefers-reduced-motion:reduce){dialog.agenda-dialog,dialog.agenda-dialog::backdrop{animation:none}}
 /* Compact controls inside appointment dialogs */
-.button-compact{min-height:32px!important;padding:6px 10px!important;font-size:12px!important;border-radius:8px;gap:5px}
+.button-compact{--control-height:var(--compact-height);--control-font:var(--compact-font);padding-inline:10px}
+.button-compact.icon-button{padding:0}
 .agenda-dialog-content form{gap:12px}
 .agenda-dialog-content label{font-size:12px}
-.agenda-dialog-content input:not([type=checkbox]):not([type=radio]),.agenda-dialog-content select{min-height:37px;padding:8px 10px;font-size:13px;border-radius:9px}
-.agenda-dialog-content select{padding-right:32px}
-.agenda-dialog-content .multiselect-trigger{min-height:38px;padding:8px 11px;font-size:13px}
 .agenda-dialog-content .booking-summary{padding:9px 11px;font-size:13px}
 .agenda-dialog-content .slot span{padding:9px}
 .agenda-dialog-content .multiselect-option{padding:8px;min-height:40px}
-.agenda-dialog .dialog-title .icon-button{min-height:32px;min-width:32px;padding:6px}
-.calendar-toolbar .button,.calendar-toolbar button:not(.calendar-modes button){min-height:36px;padding:8px 11px;font-size:13px}
 .date-picker{position:relative;min-width:0}
-.date-picker-trigger{width:100%;min-height:37px;padding:8px 10px;display:flex;align-items:center;justify-content:flex-start;gap:8px;box-shadow:none;background:#fff;color:var(--ink);border:1px solid var(--line);font-weight:500;font-size:13px}
+.date-picker-trigger{width:100%;display:flex;align-items:center;justify-content:flex-start;gap:8px;box-shadow:none;background:#fff;color:var(--ink);border:1px solid var(--line);font-weight:400}
 .date-picker-trigger span{flex:1;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .date-picker-trigger svg{flex-shrink:0;color:var(--muted)}
 .date-picker-trigger[aria-expanded=true]{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 10%,transparent)}
 .date-picker-panel{width:min(100%,330px);border:1px solid var(--line);border-radius:12px;background:white;box-shadow:0 9px 24px #17332116;animation:fade-in .16s ease;padding:10px;z-index:2}
 .date-picker-header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
 .date-picker-header strong{font-size:13px;text-transform:capitalize;text-align:center}
-.date-picker-header .icon-button{min-width:30px;padding:5px!important}
 .date-picker-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
 .date-picker-weekday{color:var(--muted);text-align:center;font-size:11px;font-weight:700;padding:5px 0}
 .date-picker-grid button{display:grid;place-items:center;min-width:0;min-height:30px;padding:0;background:white;color:var(--ink);font-size:12px;font-weight:500;border-radius:7px;aspect-ratio:1.1}
@@ -217,6 +318,11 @@ button.service-chip{display:inline-flex;align-items:center;gap:6px;min-height:28
 .date-picker-grid button:not(:disabled):not([data-selected=true]):hover{background:#e9f0e7}
 .date-picker-grid button:disabled{opacity:.35;cursor:not-allowed}
 .date-picker-footer{display:flex;justify-content:space-between;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+.date-picker-months{grid-template-columns:repeat(3,minmax(0,1fr))}
+.date-picker-months button{aspect-ratio:auto;text-transform:capitalize}
+.finance-period .date-picker{min-width:190px}
+.finance-period .date-picker-panel{position:absolute;inset:calc(100% + 6px) auto auto 0;width:190px;z-index:5}
+.finance-workspace .date-picker-trigger span::first-letter{text-transform:uppercase}
 @media(max-width:750px){.agenda-dialog-content .date-picker-panel{width:100%;min-width:0}.agenda-dialog-content .grid.grid-cols-2:has(.date-picker-panel){grid-template-columns:1fr}.calendar-toolbar .calendar-controls>button{width:auto;flex:1}}
 /* Prevent the long availability strip from expanding the booking card. */
 .public-shop,.public-shop .shop-section{width:100%;min-width:0;max-width:100%}
@@ -235,7 +341,6 @@ button.service-chip{display:inline-flex;align-items:center;gap:6px;min-height:28
 .availability-section{min-width:0;max-width:100%;border-top:1px solid var(--line);padding-top:16px}
 .available-days-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
 .day-arrows{display:flex;align-items:center;gap:6px;flex-shrink:0}
-.day-arrows button{min-width:32px}
 .public-booking-card .available-days{display:flex;min-width:0;width:100%;max-width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;padding:2px 2px 10px;scroll-padding:2px;scrollbar-width:thin}
 .public-booking-card .day-option{flex:0 0 68px;min-width:68px;padding:9px 8px}
 .availability-slots{grid-template-columns:minmax(0,1fr);min-width:0;max-width:100%}
@@ -248,7 +353,6 @@ button.service-chip{display:inline-flex;align-items:center;gap:6px;min-height:28
 .customer-availability-calendar{display:grid;gap:12px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0;max-width:100%}
 .customer-calendar-header{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .customer-calendar-header strong{font-size:14px;text-transform:capitalize;text-align:center}
-.customer-calendar-header .icon-button{min-width:32px}
 .customer-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;min-width:0}
 .customer-calendar-weekday{text-align:center;font-size:11px;font-weight:700;color:var(--muted);padding:4px 0}
 .customer-calendar-day{display:grid;align-content:center;justify-items:center;gap:3px;min-width:0;min-height:39px;padding:5px 0;border:1px solid transparent;border-radius:9px;font-size:13px;font-weight:650;font-variant-numeric:tabular-nums}
@@ -265,9 +369,41 @@ button.service-chip{display:inline-flex;align-items:center;gap:6px;min-height:28
 .public-availability-layout .availability-slots{align-content:start;border-radius:14px;background:#f8faf6;padding:16px;border:1px solid var(--line)}
 .public-availability-layout .availability-slots .slot-grid{margin-top:4px}
 @media(max-width:850px){.public-availability-layout{grid-template-columns:minmax(0,1fr);gap:16px}.customer-availability-calendar{max-width:460px;width:100%}.customer-calendar-grid{gap:4px}.customer-calendar-day{min-height:38px}.public-availability-layout .availability-slots{padding:12px}}
+.public-booking-card .slot-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,102px),1fr))}
+.public-booking-card .slot span,.public-booking-card .free-slot{white-space:nowrap}
 .package-account{display:grid;gap:14px}.package-status{display:inline-flex;align-items:center;justify-content:center;max-width:max-content;white-space:normal;border-radius:999px;padding:6px 10px;font-size:12px;font-weight:650;background:#f0f2ef;color:#526057}.package-status[data-status=pending]{background:#fff0d6;color:#8c631c}.package-status[data-status=active]{background:#e3f2e6;color:#23623b}.package-status[data-status=expired],.package-status[data-status=cancelled]{background:#f1e7e2;color:#8d5341}.package-progress{width:100%;height:9px;accent-color:var(--accent)}.package-highlight{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 14%,transparent)}.package-card .service-bottom{justify-content:flex-start}.package-card .package-status{margin-top:12px}
 .customer-header-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;min-width:0}
-.customer-header-actions .button,.customer-header-actions button{min-height:36px;padding:8px 12px;font-size:13px;white-space:nowrap}
+.customer-header-actions .button,.customer-header-actions button{white-space:nowrap}
 #minha-conta,#perfil,#pacotes{scroll-margin-top:20px}
-@media(max-width:620px){.public-header{flex-direction:column;align-items:flex-start;gap:12px;padding:17px 0}.customer-header-actions{width:100%;justify-content:flex-start;gap:7px}.customer-header-actions .button,.customer-header-actions button{padding:8px 10px;font-size:12px;min-height:35px}.customer-header-actions .button svg{width:15px;height:15px}}
+@media(max-width:620px){.public-header{flex-direction:column;align-items:flex-start;gap:12px;padding:17px 0}.customer-header-actions{width:100%;justify-content:flex-start;gap:7px}.customer-header-actions .button svg{width:15px;height:15px}}
 .public-booking-professional{display:grid;max-width:420px;min-width:0;width:100%}.public-booking-professional select{width:100%;min-width:0}
+
+.barber-address-entry{display:grid;gap:12px}
+.shop-settings{--control-height:var(--compact-height);--control-font:var(--compact-font)}
+.settings-identity,.settings-logo,.settings-special-days{display:grid;align-items:end;gap:12px}
+.settings-identity{grid-template-columns:minmax(0,2fr) minmax(0,1.25fr) auto}
+.settings-identity input[type=color]{height:var(--control-height)}
+.settings-logo{grid-template-columns:auto minmax(0,1fr) auto;align-items:center}
+.settings-logo input[type=file]{width:100%}
+.settings-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:12px}
+.shop-settings .barber-address{border-top:1px solid var(--line);padding-top:8px}
+.shop-settings .barber-address legend{padding-right:8px}
+.shop-settings .barber-address-entry{grid-template-columns:auto minmax(0,1fr)}
+.shop-settings .barber-address-entry input[inputmode=numeric]{width:108px}
+.shop-settings .barber-address-details{grid-template-columns:repeat(6,minmax(0,1fr))}
+.shop-settings .barber-address-details label:nth-child(1),.shop-settings .barber-address-details label:nth-child(5){grid-column:span 3}
+.shop-settings .barber-address-details label:nth-child(3),.shop-settings .barber-address-details label:nth-child(4){grid-column:span 2}
+.shop-settings .hours-row{padding:6px 10px}
+.shop-settings .hours-row input[type=time]{padding-block:5px}
+.settings-special-days{grid-template-columns:minmax(0,1fr) minmax(0,2fr) repeat(2,minmax(0,1fr))}
+.settings-special-days button{grid-column:3/-1;justify-self:end}
+@media(max-width:700px){
+ .settings-logo{grid-template-columns:auto minmax(0,1fr)}
+ .settings-logo>.toggle-row{grid-column:2}
+ .shop-settings .barber-address-entry,.settings-identity{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:520px){
+ .shop-settings .barber-address-details,.settings-special-days{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .shop-settings .barber-address-details label:nth-child(n),.settings-special-days button{grid-column:auto}
+ .settings-special-days label:nth-of-type(-n+2){grid-column:1/-1}
+}

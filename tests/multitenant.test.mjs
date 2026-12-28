@@ -20,7 +20,10 @@ test("isolamento, convite, agenda e bloqueio financeiro",async()=>{
   await db.query("update barber_appointments set starts_at=now()-make_interval(hours=>$2),ends_at=now()-make_interval(hours=>$2)+(ends_at-starts_at) where id=$1",[id,hours])
   await db.exec("alter table public.barber_appointments enable trigger validate_appointment;set role authenticated")
  }
- const {rows:[one]}=await db.query("select public.barber_provision('loja-a','A','a@example.invalid',$1,'secret-a','hash-a') id",[a])
+ const {rows:[one]}=await db.query("select public.barber_provision_with_address('loja-a','A','a@example.invalid',$1,'secret-a','hash-a','Rua do Teste, 25, Fortaleza - CE') id",[a])
+ assert.equal((await db.query("select address from barbershops where id=$1",[one.id])).rows[0].address,"Rua do Teste, 25, Fortaleza - CE")
+ await db.query("select public.barber_provision_with_address('loja-a','A','a@example.invalid',$1,'secret-a','hash-a','Outra rua, 50, Fortaleza - CE')",[a])
+ assert.equal((await db.query("select address from barbershops where id=$1",[one.id])).rows[0].address,"Rua do Teste, 25, Fortaleza - CE")
  const {rows:[two]}=await db.query("select public.barber_provision('loja-b','B','b@example.invalid',$1,'secret-b','hash-b') id",[b])
  await db.query("insert into auth.users values($1,'a@example.invalid',now()),($2,'b@example.invalid',now())",[a,b])
  await db.query("select barber_sync($1,true),barber_sync($2,true)",[one.id,two.id])
@@ -49,6 +52,34 @@ test("isolamento, convite, agenda e bloqueio financeiro",async()=>{
  assert.equal((await db.query("select * from barber_members")).rows.length,0)
  await assert.rejects(db.query("select barber_register_customer('loja-b','Cliente online','85999999999')"))
  const day=(await db.query("select (current_date+2)::text as booking_day")).rows[0].booking_day
+ const at=time=>`${day}T${time}:00-03:00`
+ const agendaArgs=[one.id,staff.id]
+ await assert.rejects(db.query("select barber_add_schedule_block($1,$2,$3,$4,'Bloqueio indevido')",[...agendaArgs,at("15:00"),at("15:45")]),{code:"42501"})
+ await db.query("select set_config('request.jwt.claim.sub',$1,false)",[a])
+ await db.query("select barber_add_schedule_block($1,$2,$3,$4,'Intervalo')",[...agendaArgs,at("15:00"),at("15:45")])
+ const block=(await db.query("select id from barber_schedule_blocks where shop_id=$1",[one.id])).rows[0]
+ const blockedSlots=(await db.query("select barber_multi_public_slots('loja-a',array[$1]::uuid[],$2,$3) slot",[service.id,staff.id,day])).rows.map(row=>new Date(row.slot).getTime())
+ assert.ok(!blockedSlots.includes(Date.parse(at("14:45"))))
+ assert.ok(blockedSlots.includes(Date.parse(at("15:45"))))
+ await assert.rejects(db.query("select barber_book_services($1,$2,array[$3]::uuid[],$4,$5)",[one.id,customer.id,service.id,staff.id,at("15:00")]),/bloqueado/i)
+ const move=(await db.query("select barber_book_services($1,$2,array[$3]::uuid[],$4,$5) id",[one.id,customer.id,service.id,staff.id,at("16:00")])).rows[0]
+ const moveArgs=[one.id,move.id,staff.id]
+ const moveSlots=(await db.query("select barber_reschedule_slots($1,$2,$3,$4) slot",[...moveArgs,day])).rows.map(row=>new Date(row.slot).getTime())
+ assert.ok(moveSlots.includes(Date.parse(at("16:15"))))
+ assert.ok(!moveSlots.includes(Date.parse(at("15:15"))))
+ const moveQuery="select barber_reschedule($1,$2,$3,$4,$5,$6)"
+ await assert.rejects(db.query(moveQuery,[...moveArgs,at("15:15"),at("16:00"),staff.id]),/indisponível/i)
+ await db.query(moveQuery,[...moveArgs,at("16:15"),at("16:00"),staff.id])
+ await assert.rejects(db.query(moveQuery,[...moveArgs,at("17:00"),at("16:00"),staff.id]),/alterado/i)
+ const moved=(await db.query("select starts_at,ends_at,price_cents,customer_id,service_ids from barber_appointments where id=$1",[move.id])).rows[0]
+ assert.equal(new Date(moved.starts_at).getTime(),Date.parse(at("16:15")))
+ assert.equal(new Date(moved.ends_at).getTime(),Date.parse(at("16:45")))
+ assert.equal(moved.price_cents,4000);assert.equal(moved.customer_id,customer.id);assert.deepEqual(moved.service_ids,[service.id])
+ await assert.rejects(db.query("select barber_add_schedule_block($1,$2,$3,$4,'Conflito')",[...agendaArgs,at("16:30"),at("17:00")]),/atendimento/i)
+ await db.query("select barber_remove_schedule_block($1,$2)",[one.id,block.id])
+ assert.ok((await db.query("select barber_multi_public_slots('loja-a',array[$1]::uuid[],$2,$3) slot",[service.id,staff.id,day])).rows.some(row=>new Date(row.slot).getTime()===Date.parse(at("15:00"))))
+ await db.query("select barber_set_appointment_status($1,$2,'cancelled',null)",[one.id,move.id])
+ await db.query("select set_config('request.jwt.claim.sub',$1,false)",[customerUser])
  const slots=(await db.query("select barber_public_slots('loja-a',$1,$2,$3) slot",[service.id,staff.id,day])).rows
  assert.ok(slots.length>2)
  const {rows:[booking]}=await db.query("select barber_customer_book('loja-a',$1,$2,$3) id",[service.id,staff.id,slots[0].slot])
@@ -148,8 +179,17 @@ test("isolamento, convite, agenda e bloqueio financeiro",async()=>{
  assert.equal(paid.cash_paid,2600);assert.equal(paid.staff[0].commission_paid,2600)
  const finance=(await db.query("select barber_finance_summary($1,current_date) f",[one.id])).rows[0].f
  assert.equal(finance.service_revenue,14500);assert.equal(finance.package_revenue,16000)
+ await db.query("insert into barber_expenses(shop_id,description,expense_date,amount_cents) values($1,'Produtos',current_date,1200)",[one.id])
+ const ledger=(await db.query("select barber_finance_movements($1,current_date,'all',1) f",[one.id])).rows[0].f
+ assert.equal(ledger.rows.filter(row=>row.kind==='service').reduce((sum,row)=>sum+row.amount_cents,0),finance.service_revenue)
+ assert.equal(ledger.daily.reduce((sum,row)=>sum+row.income,0),finance.service_revenue+finance.package_revenue)
+ assert.equal(ledger.daily.reduce((sum,row)=>sum+row.expense,0),3800)
+ const out=(await db.query("select barber_finance_movements($1,current_date,'out',1) f",[one.id])).rows[0].f
+ assert.equal(out.total,2);assert.deepEqual(out.rows.map(row=>row.kind).sort(),["commission","expense"])
+ assert.equal((await db.query("select barber_finance_movements($1,current_date,'out',2) f",[one.id])).rows[0].f.rows.length,0)
  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[customerUser])
  await assert.rejects(db.query("select barber_finance_summary($1,current_date)",[one.id]))
+ await assert.rejects(db.query("select barber_finance_movements($1,current_date,'all',1)",[one.id]),{code:"42501"})
  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[a])
  const fullPlan=(await db.query("select barber_save_package($1,null,'Completo',10000,2,$2,true) id",[one.id,multiServices])).rows[0]
  const fullSale=(await db.query("select barber_sell_package($1,$2,$3,'PIX') id",[one.id,fullPlan.id,profile.id])).rows[0]
@@ -167,16 +207,46 @@ test("isolamento, convite, agenda e bloqueio financeiro",async()=>{
  await db.exec("reset role")
  await db.query("insert into auth.users values($1,'barber@example.invalid',now())",[barberUser])
  await db.exec("set role authenticated")
- await db.query("select barber_grant_member($1,'barber@example.invalid','barber')",[one.id])
- await db.query("select barber_link_staff_member($1,$2,$3)",[one.id,barberUser,staff.id])
+ await assert.rejects(db.query("select barber_save_team_access($1,'barber@example.invalid','barber',null)",[one.id]),{code:"42501"})
+ await db.query("select barber_save_team_access($1,'barber@example.invalid','barber',$2)",[one.id,staff.id])
  const another=(await db.query("insert into barber_staff(shop_id,name) values($1,'Outro profissional') returning id",[one.id])).rows[0]
+ const otherCustomer=(await db.query("insert into barber_customers(shop_id,name) values($1,'Outro cliente') returning id",[one.id])).rows[0]
+ const otherAppointment=(await db.query("select barber_book_services($1,$2,$3,$4,$5) id",[one.id,otherCustomer.id,[service.id],another.id,at("16:00")])).rows[0]
+ const {rows:[leave]}=await db.query("select (current_date+9)::text as day, ((current_date+9)::timestamp at time zone 'America/Fortaleza') as begins, ((current_date+10)::timestamp at time zone 'America/Fortaleza') as ends")
+ await db.query("select barber_save_special_day($1,$2,true,'09:00','19:00','Teste de folga')",[one.id,leave.day])
+ await db.query("select barber_add_schedule_block($1,$2,$3,$4,'Outra folga')",[one.id,another.id,leave.begins,leave.ends])
+ const {rows:[otherBlock]}=await db.query("select id from barber_schedule_blocks where staff_id=$1",[another.id])
  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[barberUser])
  assert.equal((await db.query("select barber_my_staff($1) id",[one.id])).rows[0].id,staff.id)
+ assert.equal((await db.query("select id from barber_appointments where id=$1",[otherAppointment.id])).rows.length,0)
+ assert.equal((await db.query("select id from barber_customers where id=$1",[otherCustomer.id])).rows.length,0)
+ assert.equal((await db.query("select id from barber_staff where id=$1",[another.id])).rows.length,0)
+ await assert.rejects(db.query("select barber_save_team_access($1,'barber@example.invalid','manager',null)",[one.id]),{code:"42501"})
+ await assert.rejects(db.query("select barber_set_appointment_status($1,$2,'cancelled',null)",[one.id,otherAppointment.id]),{code:"42501"})
+ await assert.rejects(db.query("select barber_finance_summary($1,current_date)",[one.id]),{code:"42501"})
+ await assert.rejects(db.query("select barber_add_schedule_block($1,$2,$3,$4,'Acesso indevido')",[one.id,another.id,leave.begins,leave.ends]),{code:"42501"})
+ await assert.rejects(db.query("select barber_remove_schedule_block($1,$2)",[one.id,otherBlock.id]),{code:"42501"})
+ const publicSlots=()=>db.query("select barber_multi_public_slots('loja-a',array[$1]::uuid[],$2,$3)",[service.id,staff.id,leave.day])
+ assert.ok((await publicSlots()).rows.length>0)
+ await db.query("select barber_add_schedule_block($1,$2,$3,$4,'Folga')",[one.id,staff.id,leave.begins,leave.ends])
+ assert.equal((await publicSlots()).rows.length,0)
+ const {rows:[ownBlock]}=await db.query("select id from barber_schedule_blocks where staff_id=$1 and starts_at=$2",[staff.id,leave.begins])
+ await db.query("select barber_remove_schedule_block($1,$2)",[one.id,ownBlock.id])
+ assert.ok((await publicSlots()).rows.length>0)
  await assert.rejects(db.query("select barber_record_completed($1,$2,null,null,null,$3,$4,$5,'PIX')",[one.id,profile.id,multiServices,another.id,past]))
  await assert.rejects(db.query("select barber_record_completed($1,$2,null,null,null,$3,$4,now()+interval '1 day','PIX')",[one.id,profile.id,multiServices,staff.id]))
  const manual=(await db.query("select barber_record_completed($1,$2,null,null,null,$3,$4,$5,'PIX') id",[one.id,profile.id,multiServices,staff.id,past])).rows[0]
  const recorded=(await db.query("select status,recorded_manually,completed_at,ends_at from barber_appointments where id=$1",[manual.id])).rows[0]
  assert.equal(recorded.status,"completed");assert.equal(recorded.recorded_manually,true);assert.equal(new Date(recorded.completed_at).getTime(),new Date(recorded.ends_at).getTime())
+ await db.query("select set_config('request.jwt.claim.sub',$1,false)",[a])
+ assert.equal((await db.query("select id from barber_appointments where id=$1",[otherAppointment.id])).rows.length,1)
+ await db.query("select barber_save_team_access($1,'barber@example.invalid','reception',null)",[one.id])
+ await db.query("select set_config('request.jwt.claim.sub',$1,false)",[barberUser])
+ assert.equal((await db.query("select id from barber_appointments where id=$1",[otherAppointment.id])).rows.length,1)
+ await db.query("select set_config('request.jwt.claim.sub',$1,false)",[a])
+ await db.query("select barber_revoke_member($1,$2)",[one.id,barberUser])
+ await db.query("select set_config('request.jwt.claim.sub',$1,false)",[barberUser])
+ assert.equal((await db.query("select id from barber_appointments where id=$1",[otherAppointment.id])).rows.length,0)
  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[a])
  const monthBefore=(await db.query("select barber_finance_summary($1,current_date) f",[one.id])).rows[0].f
  await elapsed(quick.id,3)

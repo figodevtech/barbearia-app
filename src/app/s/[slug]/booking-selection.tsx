@@ -1,6 +1,7 @@
 ﻿"use client"
 import { useEffect,useRef,useState } from "react"
 import { brl } from "@/lib/format"
+import { appointmentTimeRange } from "@/lib/appointment-calendar"
 import { AvailableDays } from "./available-days"
 
 type Service={id:string,name:string,price_cents:number,duration_minutes:number}
@@ -16,7 +17,6 @@ function freshSlots(cache:Map<string,CachedSlots>,day:string){
  const entry=cache.get(day),now=Date.now()
  return entry&&now-entry.checkedAt<cacheLifetime?entry.slots.filter(value=>new Date(value).getTime()>now):undefined
 }
-const hour=(value:string)=>new Date(value).toLocaleTimeString("pt-BR",{timeZone:"America/Fortaleza",hour:"2-digit",minute:"2-digit"})
 const dayLabel=(day:string)=>new Date(day+"T12:00:00-03:00").toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long",timeZone:"America/Fortaleza"})
 function selectionQuery(services:string[],professional:string,day?:string){
  const query=new URLSearchParams()
@@ -114,7 +114,7 @@ export function BookingSelection({slug,path,services,staff,initialServices,initi
    {result.day&&<form action={action} className="availability-slots grid gap-3" aria-busy={loading==="slots"}>
     {result.services.map(id=><input key={id} type="hidden" name="services" value={id}/>)}<input type="hidden" name="staff" value={result.professional}/>
     <div><p className="font-semibold">Horários livres</p><p className="muted text-sm">{dayLabel(result.day)} · {duration} min de atendimento</p></div>
-    {loading==="slots"?<p className="muted text-sm" role="status">Consultando horários...</p>:error?.scope==="slots"?<><p className="muted text-sm" role="alert">{error.message}</p><button type="button" className="secondary button-compact" onClick={()=>void selectDate(result.day,true)}>Tentar novamente</button></>:<><div className="slot-grid">{result.slots.map(value=>canBook?<label key={value} className="slot"><input type="radio" name="start" value={value} checked={slot===value} onChange={()=>setSlot(value)} required/><span>{hour(value)}</span></label>:<span key={value} className="free-slot">{hour(value)}</span>)}</div>{result.slots.length&&canBook?<button name="action" value="book" disabled={!slot||loading==="search"}>Confirmar agendamento · {brl(total)}</button>:!result.slots.length?<p className="muted">Os horários deste dia foram preenchidos. Escolha outra data.</p>:null}</>}
+    {loading==="slots"?<p className="muted text-sm" role="status">Consultando horários...</p>:error?.scope==="slots"?<><p className="muted text-sm" role="alert">{error.message}</p><button type="button" className="secondary button-compact" onClick={()=>void selectDate(result.day,true)}>Tentar novamente</button></>:<><div className="slot-grid">{result.slots.map(value=>canBook?<label key={value} className="slot"><input type="radio" name="start" value={value} checked={slot===value} onChange={()=>setSlot(value)} required/><span>{appointmentTimeRange(value,duration)}</span></label>:<span key={value} className="free-slot">{appointmentTimeRange(value,duration)}</span>)}</div>{result.slots.length&&canBook?<button name="action" value="book" disabled={!slot||loading==="search"}>Confirmar {slot?appointmentTimeRange(slot,duration):"agendamento"} · {brl(total)}</button>:!result.slots.length?<p className="muted">Os horários deste dia foram preenchidos. Escolha outra data.</p>:null}</>}
    </form>}
   </div>}
  </>
