@@ -17,4 +17,4 @@ export async function proxy(request:NextRequest){
  await client.auth.getClaims()
  return response
 }
-export const config={matcher:["/app/:path*","/login","/ativar","/cadastro","/s/:path*"]}
+export const config={matcher:["/app/:path*","/login","/ativar","/cadastro","/s/:path*","/:slug([a-z0-9][a-z0-9-]{1,38}[a-z0-9])"]}

@@ -80,6 +80,7 @@ export default async function CustomerLogin({params,searchParams}:{params:Promis
     <CustomerCredentials register={register}/>
     <Link className="text-sm underline" href={loginPath(slug,packageId,register?undefined:"cadastro")}>{register?"Já tenho uma conta":"Ainda não tenho conta"}</Link>
    </form>
+   <Link href="/auth/recuperar" className="text-sm underline">Esqueci minha senha</Link>
    <Link href={path} className="text-sm muted">Voltar aos serviços</Link>
   </section>
  </main>

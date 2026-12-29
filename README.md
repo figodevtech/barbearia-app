@@ -16,7 +16,7 @@ Requisitos: Node.js 20.9 ou superior e npm.
 
 Na Central, selecione **BarberApp → Empresas** e cadastre a empresa com CNPJ, e-mail do responsável e identificador. A assinatura é registrada com gateway Asaas e mensalidade de R$ 99, com possibilidade de gratuidade pelo proprietário da Central. Gere o link de ativação e entregue-o ao responsável. O link é válido por sete dias e só vincula a conta com o e-mail confirmado correspondente. A equipe cria contas confirmadas em `/cadastro`; o proprietário concede acesso em Equipe. O usuário pode ter acesso a mais de uma barbearia, selecionando a empresa em `/app`.
 
-A página pública de serviços fica em `/s/<identificador>` e o painel em `/app/<identificador>`. O cliente pode consultar horários, criar uma conta, reservar serviços e acompanhar pacotes mensais. O painel interno cria agendamentos, registra atendimentos, configura horários individuais, gerencia a fidelidade e confirma pagamentos de pacotes recebidos na barbearia. O Asaas é usado para a mensalidade do SaaS pela Central.
+A página pública de serviços fica em `/<identificador>` (o endereço `/s/<identificador>` continua disponível) e o painel em `/app/<identificador>`. O cliente pode consultar horários, criar uma conta, reservar serviços e acompanhar pacotes mensais. O painel interno cria agendamentos, registra atendimentos, configura horários individuais, gerencia a fidelidade e confirma pagamentos de pacotes recebidos na barbearia. O Asaas é usado para a mensalidade do SaaS pela Central.
 
 ## Validações
 
@@ -32,3 +32,9 @@ No Supabase do BarberApp, abra **Authentication → Email Templates → Confirm 
 ## Publicação
 
 Defina os domínios da Central e do BarberApp nas variáveis correspondentes dos dois projetos. Configure as seis variáveis de aplicação de `.env.example` e as URLs de callback de autenticação. A conexão PostgreSQL de migrations não precisa estar no deploy. Use o mesmo segredo de integração nos ambientes correspondentes. Configure Asaas e webhook na Central e valide primeiro uma assinatura de teste, cobrança, confirmação, bloqueio e reativação. O site FIGO possui uma página de apresentação do produto. A ativação inicial é administrada pela Central.
+
+## Recuperação de senha e lembretes
+
+O fluxo de recuperação usa o callback `/auth/callback` do Supabase. Autorize o domínio de produção para esse callback e use o link de recuperação padrão do provedor.
+
+Os lembretes são enviados para contas com e-mail confirmado na véspera da reserva, às 9h, com uma segunda janela às 16h, no horário de Fortaleza. Configure `CRON_SECRET`, `RESEND_API_KEY` e `RESEND_FROM_EMAIL` no ambiente de produção da Vercel. A consulta seleciona até 100 reservas por execução.
