@@ -25,7 +25,9 @@ export async function billing(shop:string):Promise<Billing|null>{
    const synced=await admin.rpc("barber_sync",{p_shop:shop,p_allowed:data.access.allowed})
    if(synced.error)return null
    if(cache.size>=256)cache.delete(cache.keys().next().value!)
-   cache.set(shop,{data,expires:Date.now()+60_000})
+  const trialEnd=data.subscription.monthlyAmountCents===0?data.subscription.freeUntil:null
+  const trialExpires=trialEnd?Date.parse(trialEnd+"T00:00:00-03:00")+86_400_000:Infinity
+  cache.set(shop,{data,expires:Math.min(Date.now()+60_000,trialExpires)})
    return data
   }catch{return null}
  })()

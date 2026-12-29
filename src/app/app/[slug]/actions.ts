@@ -92,9 +92,16 @@ export async function mutate(slug:string,form:FormData){
  if(!result.error&&data.status==="completed"&&value.nextAppointment==="on")repeat=data.id
  error=!!result.error;break}
  case "financeiro":{
- const data=z.object({description:z.string().min(2).max(120),amount:money.gt(0),date:z.string().date()}).parse(value)
-  month=data.date.slice(0,7)
- const result=await client.from("barber_expenses").insert({shop_id:sid,description:data.description,amount_cents:Math.round(data.amount*100),expense_date:data.date})
+ const data=z.object({
+  description:z.string().trim().min(2).max(120),amount:money.min(.01),date:z.string().date(),
+  entryType:z.enum(["expense","income"]),category:z.string().trim().min(2).max(80),
+  payment:z.enum(["","PIX","CASH","CREDIT","DEBIT","TRANSFER","OTHER"])
+ }).parse({...value,category:value.category==="custom"?value.customCategory:typeof value.category==="string"&&value.category.startsWith("existing:")?value.category.slice(9):undefined})
+ month=data.date.slice(0,7)
+ const row={description:data.description,amount_cents:Math.round(data.amount*100),expense_date:data.date,category:data.category,payment_method:data.payment||null}
+ const result=recordId
+  ?await client.from("barber_expenses").update(row).eq("shop_id",sid).eq("id",recordId).eq("entry_type",data.entryType).select("id").single()
+  :await client.from("barber_expenses").insert({...row,shop_id:sid,entry_type:data.entryType})
  error=!!result.error;break}
  case "fidelidade":{
  const v=z.object({goal:z.coerce.number().int().min(2).max(50),reward:z.string().trim().min(2).max(150)}).parse(value)
@@ -106,7 +113,11 @@ export async function mutate(slug:string,form:FormData){
  case "pacotes":{
  const v=z.object({name:z.string().trim().min(2).max(100),price:money,credits:z.coerce.number().int().min(1).max(100)}).parse(value)
  const services=z.array(uuid).min(1).parse(form.getAll("services"))
- const result=await client.rpc("barber_save_package",{p_shop:sid,p_id:recordId,p_name:v.name,p_price:Math.round(v.price*100),p_credits:v.credits,p_services:services,p_active:value.inactive!=="on"})
+ const result=await client.rpc("barber_save_package",{p_shop:sid,p_id:recordId,p_name:v.name,p_price:Math.round(v.price*100),p_credits:v.credits,p_services:services,p_active:recordId?null:true})
+ error=!!result.error;break}
+ case "setPackageActive":{
+ const active=z.enum(["true","false"]).parse(value.active)==="true"
+ const result=await client.rpc("barber_set_package_active",{p_shop:sid,p_plan:uuid.parse(value.id),p_active:active})
  error=!!result.error;break}
  case "sellPackage":{
  const v=z.object({plan:uuid,customer:uuid,payment:z.enum(["PIX","CASH","CREDIT","DEBIT","OTHER"])}).parse(value)
@@ -166,9 +177,10 @@ export async function mutate(slug:string,form:FormData){
   if(typeof value.busca==="string"&&value.busca.trim())calendarContext.set("busca",value.busca.trim().slice(0,100))
   if(typeof value.pagina==="string"&&/^\d{1,6}$/.test(value.pagina)&&Number(value.pagina)>1)calendarContext.set("pagina",value.pagina)
  }
+ if(["sellPackage","confirmSubscription","cancelPackageSubscription"].includes(tab))calendarContext.set("secao","contratos")
  if(repeat)calendarContext.set("repeat",repeat)
  if(tab==="financeiro"||tab==="payrollPayment")calendarContext.set("secao",tab==="payrollPayment"?"folha":"extrato")
- redirect(path+"?tab="+(["status","attendance","reschedule","addBlock","removeBlock"].includes(tab)?"agenda":["member","revoke","staffHours","linkStaff"].includes(tab)?"equipe":tab==="redeem"?"fidelidade":["sellPackage","confirmSubscription","cancelPackageSubscription"].includes(tab)?"pacotes":tab==="payrollPayment"?"financeiro":["horarios","specialDay","removeSpecialDay"].includes(tab)?"configuracoes":tab)+"&result="+(duplicate?"duplicate":conflict?(tab==="addBlock"?"blockConflict":"conflict"):error?"error":"ok")+(calendarContext.size?"&"+calendarContext.toString():""))
+ redirect(path+"?tab="+(["status","attendance","reschedule","addBlock","removeBlock"].includes(tab)?"agenda":["member","revoke","staffHours","linkStaff"].includes(tab)?"equipe":tab==="redeem"?"fidelidade":["setPackageActive","sellPackage","confirmSubscription","cancelPackageSubscription"].includes(tab)?"pacotes":tab==="payrollPayment"?"financeiro":["horarios","specialDay","removeSpecialDay"].includes(tab)?"configuracoes":tab)+"&result="+(duplicate?"duplicate":conflict?(tab==="addBlock"?"blockConflict":"conflict"):error?"error":"ok")+(calendarContext.size?"&"+calendarContext.toString():""))
 }
 export async function rescheduleSlots(slug:string,appointment:string,staff:string,day:string){
  const {client,shop,role,plan}=await workspace(slug)

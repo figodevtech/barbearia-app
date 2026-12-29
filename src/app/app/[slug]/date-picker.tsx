@@ -1,5 +1,5 @@
 "use client"
-import { useEffect,useId,useRef,useState } from "react"
+import { useId,useLayoutEffect,useRef,useState } from "react"
 import { CalendarDays,ChevronDown,ChevronLeft,ChevronRight } from "lucide-react"
 import { addMonths,dayLabel,iso,monthDays,monthLabel,toDate } from "@/lib/calendar-dates"
 type DatePickerProps={
@@ -11,6 +11,7 @@ const monthName=new Intl.DateTimeFormat("pt-BR",{month:"short",timeZone:"UTC"})
 export function DatePicker({value:controlledValue,defaultValue="",today,onChange,min,max,label="Data",name,mode="day"}:DatePickerProps){
  const root=useRef<HTMLDivElement>(null)
  const trigger=useRef<HTMLButtonElement>(null)
+ const panel=useRef<HTMLDivElement>(null)
  const [open,setOpen]=useState(false)
  const [localValue,setLocalValue]=useState(defaultValue)
  const value=controlledValue??localValue
@@ -39,17 +40,47 @@ export function DatePicker({value:controlledValue,defaultValue="",today,onChange
  }
  const current=monthMode?today.slice(0,7):today
  const displayValue=value?(monthMode?monthLabel.format(toDate(value+"-01")):value.split("-").reverse().join("/")):(monthMode?"Escolha um mês":"Escolha uma data")
- useEffect(()=>{
-  if(!open)return
+ useLayoutEffect(()=>{
+  const anchor=trigger.current
+  const popup=panel.current
+  if(!open||!anchor||!popup)return
+  popup.showPopover()
+  const place=()=>{
+   const gap=6,edge=8
+   const viewport=document.documentElement
+   const bounds=anchor.getBoundingClientRect()
+   const width=Math.min(monthMode?240:310,viewport.clientWidth-2*edge)
+   popup.style.width=`${width}px`
+   const above=bounds.top-gap-edge
+   const below=viewport.clientHeight-bounds.bottom-gap-edge
+   const desiredHeight=popup.scrollHeight+2
+   const opensUp=below<desiredHeight&&above>below
+   const height=Math.min(desiredHeight,Math.max(0,opensUp?above:below))
+   popup.style.maxHeight=`${height}px`
+   popup.style.left=`${Math.max(edge,Math.min(bounds.left,viewport.clientWidth-width-edge))}px`
+   popup.style.top=`${opensUp?bounds.top-gap-height:bounds.bottom+gap}px`
+  }
+  place()
+  const resize=new ResizeObserver(place)
+  resize.observe(anchor)
+  resize.observe(popup)
   const closeOutside=(event:PointerEvent)=>{if(event.target instanceof Node&&!root.current?.contains(event.target))setOpen(false)}
   document.addEventListener("pointerdown",closeOutside)
-  return()=>document.removeEventListener("pointerdown",closeOutside)
- },[open])
+  window.addEventListener("resize",place)
+  window.addEventListener("scroll",place,true)
+  return()=>{
+   resize.disconnect()
+   popup.hidePopover()
+   document.removeEventListener("pointerdown",closeOutside)
+   window.removeEventListener("resize",place)
+   window.removeEventListener("scroll",place,true)
+  }
+ },[open,monthMode])
  return <div ref={root} className="date-picker grid gap-1.5" onKeyDown={event=>{if(open&&event.key==="Escape"){event.preventDefault();event.stopPropagation();close()}}}>
   <span className="text-xs font-semibold">{label}</span>
   {name&&<input type="hidden" name={name} value={value}/>}
   <button ref={trigger} type="button" className="date-picker-trigger" aria-label={label+": "+displayValue} aria-controls={open?panelId:undefined} aria-expanded={open} onClick={()=>{if(!open)setMonth((value||today).slice(0,7));setOpen(!open)}}><CalendarDays size={17}/><span>{displayValue}</span><ChevronDown size={16}/></button>
-  {open&&<div id={panelId} className="date-picker-panel">
+  {open&&<div ref={panel} id={panelId} popover="manual" className="date-picker-panel">
    <div className="date-picker-header">
     <button type="button" className="secondary button-compact icon-button" aria-label={monthMode?"Ano anterior":"Mês anterior"} disabled={!canMove(-step)} onClick={()=>setMonth(addMonths(month,-step))}><ChevronLeft size={17}/></button>
     <strong aria-live="polite">{monthMode?year:monthLabel.format(toDate(month+"-01"))}</strong>

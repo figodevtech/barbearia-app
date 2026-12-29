@@ -168,6 +168,12 @@ test("isolamento, convite, agenda e bloqueio financeiro",async()=>{
  await assert.rejects(db.query("select barber_book_services($1,$2,$3,$4,$5)",[one.id,profile.id,[service.id,two.id],staff.id,multiSlots[0].slot]))
  const partial=(await db.query("select barber_save_package($1,null,'Parcial',4000,1,array[$2]::uuid[],true) id",[one.id,service.id])).rows[0]
  const partialSale=(await db.query("select barber_sell_package($1,$2,$3,'PIX') id",[one.id,partial.id,profile.id])).rows[0]
+ await db.query("select barber_set_package_active($1,$2,false)",[one.id,partial.id])
+ await assert.rejects(db.query("select barber_sell_package($1,$2,$3,'PIX')",[one.id,partial.id,profile.id]))
+ await db.query("select barber_save_package($1,$2,'Parcial atualizado',5000,2,array[$3]::uuid[],null)",[one.id,partial.id,service.id])
+ assert.equal((await db.query("select active from barber_package_plans where id=$1",[partial.id])).rows[0].active,false)
+ assert.deepEqual((await db.query("select name,price_cents,credits from barber_package_sales where id=$1",[partialSale.id])).rows[0],{name:"Parcial",price_cents:4000,credits:1})
+ await assert.rejects(db.query("select barber_set_package_active($1,$2,true)",[two.id,partial.id]),{code:"42501"})
  await elapsed(multi.id,5)
  await assert.rejects(db.query("update barber_appointments set status='completed',payment_method='PACKAGE' where id=$1",[multi.id]))
  assert.equal((await db.query("select used from barber_package_sales where id=$1",[partialSale.id])).rows[0].used,0)
@@ -187,6 +193,17 @@ test("isolamento, convite, agenda e bloqueio financeiro",async()=>{
  const out=(await db.query("select barber_finance_movements($1,current_date,'out',1) f",[one.id])).rows[0].f
  assert.equal(out.total,2);assert.deepEqual(out.rows.map(row=>row.kind).sort(),["commission","expense"])
  assert.equal((await db.query("select barber_finance_movements($1,current_date,'out',2) f",[one.id])).rows[0].f.rows.length,0)
+ const expense=out.rows.find(row=>row.kind==="expense")
+ await db.query("update barber_expenses set category='Energia elétrica',payment_method='PIX' where id=$1",[expense.id])
+ await db.query("insert into barber_expenses(shop_id,description,expense_date,amount_cents,entry_type,category) values($1,'Pomada',current_date,3000,'income','Venda de produtos')",[one.id])
+ const categorized=(await db.query("select barber_finance_movements($1,current_date,'category:energia elétrica',1) f",[one.id])).rows[0].f
+ assert.equal(categorized.total,1)
+ assert.equal(categorized.rows[0].payment_method,"PIX")
+ assert.equal(categorized.daily.reduce((sum,row)=>sum+row.income,0),finance.service_revenue+finance.package_revenue+3000)
+ assert.ok(categorized.category_totals.some(row=>row.category==="Venda de produtos"&&row.amount_cents===3000))
+ const customFinance=(await db.query("select barber_finance_summary($1,current_date) f",[one.id])).rows[0].f
+ assert.equal(customFinance.manual_revenue,3000)
+ assert.equal(customFinance.expenses,1200)
  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[customerUser])
  await assert.rejects(db.query("select barber_finance_summary($1,current_date)",[one.id]))
  await assert.rejects(db.query("select barber_finance_movements($1,current_date,'all',1)",[one.id]),{code:"42501"})
@@ -198,6 +215,8 @@ test("isolamento, convite, agenda e bloqueio financeiro",async()=>{
  await db.query("update barber_appointments set status='completed',payment_method='PACKAGE' where id=$1",[multiPackage.id])
  const used=(await db.query("select sum(used)::int total from barber_package_sales where id in ($1,$2)",[partialSale.id,fullSale.id])).rows[0].total
  assert.equal(used,2)
+ await db.query("select barber_set_package_active($1,$2,true)",[one.id,partial.id])
+ assert.equal((await db.query("select active from barber_package_plans where id=$1",[partial.id])).rows[0].active,true)
  const updatedFinance=(await db.query("select barber_finance_summary($1,current_date) f",[one.id])).rows[0].f
  assert.equal(updatedFinance.service_revenue,14500);assert.equal(updatedFinance.package_revenue,26000)
  const past=(await db.query("select now()-interval '2 hours' as t")).rows[0].t
@@ -269,8 +288,10 @@ test("isolamento, convite, agenda e bloqueio financeiro",async()=>{
  await assert.rejects(db.query("select barber_confirm_package_subscription($1,$2,'PIX')",[one.id,subscription]))
  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[a])
  assert.deepEqual((await db.query("select barber_finance_summary($1,current_date) f",[one.id])).rows[0].f,monthBefore)
+ await db.query("select barber_set_package_active($1,$2,false)",[one.id,newPlan.id])
  const confirmed=(await db.query("select barber_confirm_package_subscription($1,$2,'PIX') id",[one.id,subscription])).rows[0].id
  assert.equal((await db.query("select barber_confirm_package_subscription($1,$2,'PIX') id",[one.id,subscription])).rows[0].id,confirmed)
+ await db.query("select barber_set_package_active($1,$2,true)",[one.id,newPlan.id])
  assert.equal((await db.query("select barber_finance_summary($1,current_date) f",[one.id])).rows[0].f.package_revenue,monthBefore.package_revenue+9000)
  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[existingUser])
  const activeSubscription=(await db.query("select barber_customer_subscriptions('loja-a') s")).rows[0].s[0]
