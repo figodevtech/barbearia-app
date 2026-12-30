@@ -26,6 +26,9 @@ export default async function Activate({searchParams}:{searchParams:Promise<{tok
  const {token="",message,verified=""}=await searchParams
  const ready=configured()&&/^[A-Za-z0-9_-]{32,128}$/.test(token)
  const user=ready?(await (await db()).auth.getUser()).data.user:null
+ const confirmed=ready&&verifiedEmail(token,verified)
+  ?(await serviceDB().rpc("barber_activation_email",{p_hash:createHash("sha256").update(token).digest("hex")})).data as string|null
+  :null
  async function activate(form:FormData){
  "use server"
  if(!configured())redirect("/login")
@@ -35,8 +38,10 @@ export default async function Activate({searchParams}:{searchParams:Promise<{tok
  const {data:{user}}=await client.auth.getUser()
  const proof=String(form.get("verified")??"")
  const destination="/ativar?token="+encodeURIComponent(code)+(proof?"&verified="+encodeURIComponent(proof):"")
- const email=(user?.email??String(form.get("email")??"")).trim().toLowerCase()
  const hash=createHash("sha256").update(code).digest("hex")
+ const proven=verifiedEmail(code,proof)
+ const confirmedEmail=proven?(await serviceDB().rpc("barber_activation_email",{p_hash:hash})).data:null
+ const email=(user?.email??confirmedEmail??String(form.get("email")??"")).trim().toLowerCase()
  const check=await serviceDB().rpc("barber_check_invite",{p_hash:hash,p_email:email})
  if(check.error)redirect(destination+"&message=setup")
  if(check.data!=="ok")redirect(destination+"&message="+encodeURIComponent(String(check.data)))
@@ -47,7 +52,7 @@ export default async function Activate({searchParams}:{searchParams:Promise<{tok
  }
  const password=String(form.get("password")??"")
  if(password.length<8||password.length>128)redirect("/ativar?token="+encodeURIComponent(code)+"&message=password")
- if(verifiedEmail(code,proof)){
+ if(proven&&confirmedEmail){
  const created=await serviceDB().auth.admin.createUser({email,password,email_confirm:true})
  if(created.error){
   if(["email_exists","user_already_exists"].includes(created.error.code??""))redirect("/login?invite="+encodeURIComponent(code))
@@ -70,7 +75,7 @@ export default async function Activate({searchParams}:{searchParams:Promise<{tok
  if(data.session){const {error:claimError}=await client.rpc("barber_claim",{p_hash:hash});redirect(claimError?destination+"&message=auth":"/app")}
  redirect(destination+"&message=confirm")
  }
- return <main className="mx-auto grid min-h-screen max-w-md content-center p-6"><form action={activate} className="panel grid gap-4"><h1 className="text-2xl font-bold">Ative sua barbearia</h1><p className="muted text-sm">Use o e-mail informado no cadastro da Central.</p>{message&&<p className="rounded-lg bg-amber-50 p-3 text-sm">{messages[message]??messages.auth}</p>}<input type="hidden" name="token" value={token}/><input type="hidden" name="verified" value={verified}/>{!user&&<><label>E-mail<input type="email" required name="email"/></label><label>Senha<input type="password" minLength={8} maxLength={128} required name="password" autoComplete="new-password"/><span className="text-xs muted">De 8 a 128 caracteres.</span></label></>}<button disabled={!ready}>{user?"Vincular barbearia":"Criar acesso"}</button><Link className="text-sm underline" href={"/login?invite="+encodeURIComponent(token)}>Já tenho conta</Link></form></main>
+ return <main className="mx-auto grid min-h-screen max-w-md content-center p-6"><form action={activate} className="panel grid gap-4"><h1 className="text-2xl font-bold">Ative sua barbearia</h1><p className="muted text-sm">Use o e-mail informado no cadastro da Central.</p>{message&&<p className="rounded-lg bg-amber-50 p-3 text-sm">{messages[message]??messages.auth}</p>}<input type="hidden" name="token" value={token}/><input type="hidden" name="verified" value={verified}/>{!user&&<><label>E-mail de acesso<input type="email" required name="email" defaultValue={confirmed??undefined} readOnly={!!confirmed}/></label><label>Senha<input type="password" minLength={8} maxLength={128} required name="password" autoComplete="new-password"/><span className="text-xs muted">De 8 a 128 caracteres.</span></label></>}<button disabled={!ready}>{user?"Vincular barbearia":"Criar acesso"}</button><Link className="text-sm underline" href={"/login?invite="+encodeURIComponent(token)}>Já tenho conta</Link></form></main>
 }
 
 export const dynamic="force-dynamic"
